@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TalentPulse — Recruiter ATS Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        cream: {
+                            canvas: '#FFF8B8',
+                            header: '#FCD77F',
+                            bar: '#F6EE78',
+                            tableHead: '#FEF3C7',
+                        },
+                        kpi: {
+                            total: '#85836B',
+                            shortlist: '#B5F285',
+                            interview: '#B8AEE5',
+                            offered: '#F7B673',
+                            rejected: '#F88C6F',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #fef9c3; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .kpi-card {
+            transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.14);
+        }
+        .kpi-card.active-ring {
+            box-shadow: 0 0 0 2.5px #0f172a, 0 8px 16px -4px rgba(15, 23, 42, 0.15);
+        }
+
+        /* Custom Add Applicant button matching uploaded design */
+        .add-applicant-pill {
+            background-color: #6D7AD1;
+            border: 2px solid #4D59B5;
+            box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.28);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+        .add-applicant-pill:hover {
+            background-color: #616EC4;
+            transform: translateY(-1px);
+            box-shadow: 0 10px 22px -4px rgba(15, 23, 42, 0.34);
+        }
+        .add-applicant-pill:active {
+            transform: scale(0.98);
+        }
+        .neon-circle {
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .drawer-enter { transform: translateX(100%); }
+        .drawer-enter-active { transform: translateX(0); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+        .toast-enter { animation: slideUpFade 0.25s ease-out forwards; }
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-cream-canvas text-slate-900 antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-cream-header border-b border-amber-400/60 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <!-- TalentPulse Custom SVG Logo -->
+                <div class="w-11 h-11 rounded-2xl bg-slate-900 border-2 border-slate-800 shadow-md flex items-center justify-center shrink-0 relative overflow-hidden">
+                    <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="TalentPulse Logo">
+                        <!-- Pulse / Talent wave -->
+                        <path d="M4 17H9L12.5 8.5L17.5 23.5L21 14L23.5 17H28" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <!-- Accent dot matching dashboard lime KPI -->
+                        <circle cx="24" cy="9" r="3" fill="#B5F285"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                        TalentPulse ATS
+                    </h1>
+                    <p class="text-xs sm:text-sm font-medium text-slate-800/80 mt-0.5">
+                        Senior Product & Engineering Hiring Pipeline
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+                <button id="clearAllBtn" title="Remove all candidates" class="px-4 py-2 text-xs sm:text-sm font-semibold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl shadow-sm transition-all active:scale-[0.98]">
+                    Clear All
+                </button>
+
+                <!-- Updated Add Applicant Button matching your image -->
+                <button id="openAddModalBtn" class="add-applicant-pill inline-flex items-center gap-2.5 pl-2.5 pr-5 py-1.5 rounded-2xl text-white cursor-pointer">
+                    <span class="flex items-center -space-x-3.5 shrink-0">
+                        <span class="w-7 h-7 rounded-full bg-[#DFFF00] neon-circle"></span>
+                        <span class="w-7 h-7 rounded-full bg-[#B000FF] neon-circle"></span>
+                        <span class="w-7 h-7 rounded-full bg-[#0047FF] neon-circle"></span>
+                        <span class="w-7 h-7 rounded-full bg-[#1BFF00] neon-circle"></span>
+                        <span class="w-7 h-7 rounded-full bg-[#0A0A0A] neon-circle flex items-center justify-center">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                        </span>
+                    </span>
+                    <span class="text-sm sm:text-base font-normal tracking-tight whitespace-nowrap">Add Applicant</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 flex-1">
+
+        <!-- KPI Summary Bar -->
+        <section aria-label="Pipeline KPI Summary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <button data-kpi-filter="All" class="kpi-card active-ring text-left bg-kpi-total border border-slate-900/25 p-4 rounded-2xl shadow-sm flex flex-col justify-between min-h-[108px]">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="text-xs font-bold text-slate-900/90">Total Applicants</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/75 flex items-center justify-center text-slate-800 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    </span>
+                </div>
+                <span id="kpiTotal" class="text-3xl font-extrabold text-slate-900 leading-none mt-3">0</span>
+            </button>
+
+            <button data-kpi-filter="Shortlist" class="kpi-card text-left bg-kpi-shortlist border border-emerald-700/15 p-4 rounded-2xl shadow-sm flex flex-col justify-between min-h-[108px]">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="text-xs font-bold text-slate-900/90">Shortlisted</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/80 flex items-center justify-center text-emerald-700 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                    </span>
+                </div>
+                <span id="kpiShortlist" class="text-3xl font-extrabold text-slate-900 leading-none mt-3">0</span>
+            </button>
+
+            <button data-kpi-filter="Interview" class="kpi-card text-left bg-kpi-interview border border-indigo-700/15 p-4 rounded-2xl shadow-sm flex flex-col justify-between min-h-[108px]">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="text-xs font-bold text-slate-900/90">Interview</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/80 flex items-center justify-center text-indigo-700 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    </span>
+                </div>
+                <span id="kpiInterview" class="text-3xl font-extrabold text-slate-900 leading-none mt-3">0</span>
+            </button>
+
+            <button data-kpi-filter="Offered" class="kpi-card text-left bg-kpi-offered border border-amber-700/15 p-4 rounded-2xl shadow-sm flex flex-col justify-between min-h-[108px]">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="text-xs font-bold text-slate-900/90">Offered</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/80 flex items-center justify-center text-amber-700 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                    </span>
+                </div>
+                <span id="kpiOffered" class="text-3xl font-extrabold text-slate-900 leading-none mt-3">0</span>
+            </button>
+
+            <button data-kpi-filter="Reject" class="kpi-card text-left bg-kpi-rejected border border-rose-700/15 p-4 rounded-2xl shadow-sm flex flex-col justify-between min-h-[108px] col-span-2 sm:col-span-1">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <span class="text-xs font-bold text-slate-900/90">Rejected</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/80 flex items-center justify-center text-rose-700 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </span>
+                </div>
+                <span id="kpiReject" class="text-3xl font-extrabold text-slate-900 leading-none mt-3">0</span>
+            </button>
+        </section>
+
+        <!-- Search & Filter Bar -->
+        <section class="bg-cream-bar border-2 border-sky-400 p-3 sm:p-3.5 rounded-2xl shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            <div class="relative flex-1 max-w-md">
+                <input id="searchInput" type="text" placeholder="Search name, company, designation, or location..."
+                    class="w-full pl-4 pr-10 py-2 text-sm bg-white border border-slate-300 rounded-full focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all placeholder:text-slate-400 shadow-inner" />
+                <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div class="flex items-center gap-1.5">
+                    <label for="statusFilter" class="text-xs font-semibold text-slate-800">Status:</label>
+                    <select id="statusFilter" class="text-xs sm:text-sm font-medium bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500/30">
+                        <option value="All">All Statuses</option>
+                        <option value="New">New</option>
+                        <option value="Shortlist">Shortlisted</option>
+                        <option value="Interview">Interview</option>
+                        <option value="Offered">Offered</option>
+                        <option value="Reject">Rejected</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <label for="expFilter" class="text-xs font-semibold text-slate-800">Exp:</label>
+                    <select id="expFilter" class="text-xs sm:text-sm font-medium bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500/30">
+                        <option value="All">All Experience</option>
+                        <option value="0-3">0 – 3 yrs</option>
+                        <option value="3-6">3 – 6 yrs</option>
+                        <option value="6+">6+ yrs</option>
+                    </select>
+                </div>
+                <span id="resultCount" class="text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-sm ml-auto md:ml-1">
+                    Showing 0 of 0
+                </span>
+            </div>
+        </section>
+
+        <!-- Applicants Table Card -->
+        <section class="bg-white rounded-2xl border border-slate-300/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">Applicants</h2>
+                <span class="text-[11px] font-medium text-slate-400 hidden sm:inline">Click any row for full profile & recruiter notes</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[920px]">
+                    <thead>
+                        <tr class="bg-cream-tableHead/90 border-b border-slate-200 text-xs font-bold text-slate-800">
+                            <th class="py-3 px-4">Applicant</th>
+                            <th class="py-3 px-3">Company</th>
+                            <th class="py-3 px-3">Designation</th>
+                            <th class="py-3 px-3">Location</th>
+                            <th class="py-3 px-3">Exp</th>
+                            <th class="py-3 px-3">Status</th>
+                            <th class="py-3 px-3">Applied</th>
+                            <th class="py-3 px-4 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="applicantTableBody" class="divide-y divide-slate-200/80 text-sm"></tbody>
+                </table>
+            </div>
+
+            <div id="emptyState" class="hidden py-14 px-4 text-center bg-white">
+                <h3 class="text-sm font-bold text-slate-900">No applicants found</h3>
+                <p class="text-xs text-slate-500 mt-1">Click <strong>+ Add Applicant</strong> to add a candidate or adjust your filters.</p>
+                <button id="clearFiltersBtn" class="mt-4 px-4 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors">
+                    Clear all filters
+                </button>
+            </div>
+        </section>
+
+        <p class="text-[11px] font-medium text-slate-600/80 px-1">
+            Prototype data: Changes save locally in your browser. Press <kbd class="px-1.5 py-0.5 bg-white/80 border border-slate-300 rounded text-[10px] font-semibold">/</kbd> to search or <kbd class="px-1.5 py-0.5 bg-white/80 border border-slate-300 rounded text-[10px] font-semibold">Esc</kbd> to close modals.
+        </p>
+    </main>
+
+    <!-- Candidate Detail Slide-over Drawer -->
+    <div id="drawerBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-40 hidden"></div>
+    <aside id="detailDrawer" aria-label="Candidate Details" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 hidden flex flex-col border-l border-slate-200">
+        <div class="px-6 py-4 border-b border-amber-300/60 flex items-center justify-between bg-cream-header/50">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="drawerAvatar" class="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-sm"></div>
+                <div class="min-w-0">
+                    <h2 id="drawerName" class="text-base font-bold text-slate-900 truncate">Candidate Name</h2>
+                    <p id="drawerDesignation" class="text-xs text-slate-600 truncate">Role @ Company</p>
+                </div>
+            </div>
+            <button id="closeDrawerBtn" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white/70 transition-colors" aria-label="Close details">✕</button>
+        </div>
+
+        <div class="p-6 overflow-y-auto flex-1 space-y-6">
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Pipeline Status</span>
+                    <span id="drawerStatusBadge"></span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="drawerActionButtons"></div>
+            </div>
+
+            <div class="bg-amber-50/70 rounded-xl p-4 border border-amber-200/70 space-y-1.5 text-sm">
+                <div id="drawerEmail" class="text-slate-700 font-medium truncate">email@example.com</div>
+                <div id="drawerPhone" class="text-slate-600">+91 98765 43210</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Experience</span>
+                    <span id="drawerExp" class="text-sm font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Current CTC</span>
+                    <span id="drawerCtc" class="text-sm font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Applied On</span>
+                    <span id="drawerApplied" class="text-sm font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Location</span>
+                    <span id="drawerLocation" class="text-sm font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white col-span-2">
+                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Current Company & Tenure</span>
+                    <span id="drawerCompany" class="text-sm font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Reason for Change</h3>
+                <div id="drawerReason" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700 leading-relaxed">—</div>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <label for="drawerNotes" class="text-xs font-bold uppercase tracking-wider text-slate-500">Recruiter Notes</label>
+                    <span id="noteSavedIndicator" class="text-[11px] text-emerald-600 font-semibold opacity-0 transition-opacity">Saved ✓</span>
+                </div>
+                <textarea id="drawerNotes" rows="4" placeholder="Add screening feedback, notice period details, or expected CTC..." class="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all resize-none"></textarea>
+                <div class="mt-3 flex items-center justify-between">
+                    <button id="drawerDeleteBtn" type="button" class="px-3.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors">
+                        Delete Candidate
+                    </button>
+                    <button id="saveNoteBtn" class="px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors">
+                        Save Note
+                    </button>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Add / Edit Applicant Modal -->
+    <div id="addModalBackdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-amber-300/60 flex items-center justify-between bg-cream-header/60">
+                <div>
+                    <h2 id="modalTitle" class="text-base font-extrabold text-slate-900">Add New Applicant</h2>
+                    <p class="text-xs text-slate-700">Enter candidate details below.</p>
+                </div>
+                <button id="closeAddModalBtn" class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/70" aria-label="Close modal">✕</button>
+            </div>
+
+            <form id="addApplicantForm" class="p-6 overflow-y-auto space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name <span class="text-rose-500">*</span></label>
+                        <input name="name" required type="text" placeholder="e.g., Rohan Deshmukh" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                        <input name="email" type="email" placeholder="rohan@example.com" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                        <input name="phone" type="text" placeholder="+91 98765 43210" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Current Company <span class="text-rose-500">*</span></label>
+                        <input name="company" required type="text" placeholder="e.g., Atlassian" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Designation <span class="text-rose-500">*</span></label>
+                        <input name="designation" required type="text" placeholder="e.g., Senior Product Manager" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Total Exp (yrs) <span class="text-rose-500">*</span></label>
+                        <input name="exp" required type="number" step="0.1" min="0" placeholder="e.g., 9" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Location <span class="text-rose-500">*</span></label>
+                        <input name="location" required type="text" placeholder="e.g., Bengaluru" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Current CTC</label>
+                        <input name="ctc" type="text" placeholder="e.g., ₹32 LPA" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tenure (yrs)</label>
+                        <input name="tenure" type="number" step="0.1" min="0" placeholder="e.g., 2.5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Reason for Change</label>
+                        <textarea name="reason" rows="2" placeholder="e.g., Seeking higher ownership and product-led growth opportunities." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"></textarea>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" id="cancelAddModalBtn" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors">Cancel</button>
+                    <button type="submit" id="modalSubmitBtn" class="px-4 py-2 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#0D47C5] rounded-lg shadow-sm transition-colors">Add to Pipeline</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        (function () {
+            const STORAGE_KEY = 'talentpulse_ats_figma_v1';
+
+            const DEFAULT_APPLICANTS = [
+                {
+                    id: 'app-1',
+                    name: 'Priya Sharma',
+                    email: 'priya.sharma@example.com',
+                    phone: '+91 98765 43210',
+                    company: 'Atlassian',
+                    designation: 'Senior Product Manager',
+                    location: 'Bengaluru',
+                    exp: 9,
+                    ctc: '₹42 LPA',
+                    tenure: 3.2,
+                    status: 'Shortlist',
+                    applied: '28 Dec 2026',
+                    reason: 'Looking to lead 0-to-1 AI product initiatives at scale.',
+                    notes: 'Strong product sense and stakeholder alignment.'
+                },
+                {
+                    id: 'app-2',
+                    name: 'Alex Morgan',
+                    email: 'alex.morgan@example.com',
+                    phone: '+44 7700 900077',
+                    company: 'Stripe',
+                    designation: 'Senior Software Engineer',
+                    location: 'London',
+                    exp: 12,
+                    ctc: '£135k',
+                    tenure: 4.1,
+                    status: 'Interview',
+                    applied: '25 Dec 2026',
+                    reason: 'Interested in distributed systems leadership roles.',
+                    notes: 'System design round scheduled for next week.'
+                }
+            ];
+
+            const STATUS_CONFIG = {
+                New:       { label: 'New',         bg: 'bg-slate-100',   text: 'text-slate-800',   border: 'border-slate-300',   selectBg: '#f1f5f9', selectText: '#1e293b' },
+                Shortlist: { label: 'Shortlisted', bg: 'bg-[#D6F9B8]',   text: 'text-emerald-900', border: 'border-emerald-300', selectBg: '#D6F9B8', selectText: '#064e3b' },
+                Interview: { label: 'Interview',   bg: 'bg-[#DFD7FA]',   text: 'text-indigo-900',  border: 'border-indigo-300',  selectBg: '#DFD7FA', selectText: '#312e81' },
+                Offered:   { label: 'Offered',     bg: 'bg-[#FCD5AD]',   text: 'text-amber-900',   border: 'border-amber-300',   selectBg: '#FCD5AD', selectText: '#78350f' },
+                Reject:    { label: 'Rejected',    bg: 'bg-[#FDBAB0]',   text: 'text-rose-900',    border: 'border-rose-300',    selectBg: '#FDBAB0', selectText: '#881337' }
+            };
+
+            const AVATAR_COLORS = [
+                'bg-indigo-100 text-indigo-700',
+                'bg-emerald-100 text-emerald-700',
+                'bg-amber-100 text-amber-800',
+                'bg-rose-100 text-rose-700',
+                'bg-sky-100 text-sky-700',
+                'bg-purple-100 text-purple-700'
+            ];
+
+            const tableBody = document.getElementById('applicantTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const searchInput = document.getElementById('searchInput');
+            const statusFilter = document.getElementById('statusFilter');
+            const expFilter = document.getElementById('expFilter');
+            const resultCount = document.getElementById('resultCount');
+            const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+            const clearAllBtn = document.getElementById('clearAllBtn');
+
+            const drawerBackdrop = document.getElementById('drawerBackdrop');
+            const detailDrawer = document.getElementById('detailDrawer');
+            const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+            const drawerNotes = document.getElementById('drawerNotes');
+            const saveNoteBtn = document.getElementById('saveNoteBtn');
+            const drawerDeleteBtn = document.getElementById('drawerDeleteBtn');
+            const noteSavedIndicator = document.getElementById('noteSavedIndicator');
+
+            const openAddModalBtn = document.getElementById('openAddModalBtn');
+            const addModalBackdrop = document.getElementById('addModalBackdrop');
+            const closeAddModalBtn = document.getElementById('closeAddModalBtn');
+            const cancelAddModalBtn = document.getElementById('cancelAddModalBtn');
+            const addApplicantForm = document.getElementById('addApplicantForm');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalSubmitBtn = document.getElementById('modalSubmitBtn');
+
+            let applicants = loadApplicants();
+            let activeApplicantId = null;
+            let editingApplicantId = null;
+
+            function loadApplicants() {
+                try {
+                    const stored = localStorage.getItem(STORAGE_KEY);
+                    if (stored) {
+                        const parsed = JSON.parse(stored);
+                        if (Array.isArray(parsed)) return parsed;
+                    }
+                } catch (err) {
+                    console.warn('Could not read from localStorage:', err);
+                }
+                return [...DEFAULT_APPLICANTS];
+            }
+
+            function saveApplicants() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(applicants));
+                } catch (err) {
+                    console.warn('Could not save to localStorage:', err);
+                }
+            }
+
+            function formatToday() {
+                return new Date().toLocaleDateString('en-GB', {
+                    day: '2-digit', month: 'short', year: 'numeric'
+                });
+            }
+
+            function getInitials(name) {
+                return name.split(' ').filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
+            }
+
+            function getAvatarColor(name) {
+                let sum = 0;
+                for (let i = 0; i < name.length; i++) sum += name.charCodeAt(i);
+                return AVATAR_COLORS[sum % AVATAR_COLORS.length];
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str ?? '';
+                return div.innerHTML;
+            }
+
+            function renderStatusBadge(status) {
+                const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.New;
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${cfg.bg} ${cfg.text} ${cfg.border}">${cfg.label}</span>`;
+            }
+
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                const colorMap = {
+                    Shortlist: 'bg-emerald-600 text-white',
+                    Interview: 'bg-indigo-600 text-white',
+                    Offered: 'bg-amber-600 text-white',
+                    Reject: 'bg-rose-600 text-white',
+                    info: 'bg-slate-900 text-white'
+                };
+                toast.className = `toast-enter pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${colorMap[type] || colorMap.info}`;
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.25s ease';
+                    setTimeout(() => toast.remove(), 250);
+                }, 2200);
+            }
+
+            function updateKPIs() {
+                document.getElementById('kpiTotal').textContent = applicants.length;
+                document.getElementById('kpiShortlist').textContent = applicants.filter(a => a.status === 'Shortlist').length;
+                document.getElementById('kpiInterview').textContent = applicants.filter(a => a.status === 'Interview').length;
+                document.getElementById('kpiOffered').textContent = applicants.filter(a => a.status === 'Offered').length;
+                document.getElementById('kpiReject').textContent = applicants.filter(a => a.status === 'Reject').length;
+
+                document.querySelectorAll('.kpi-card').forEach(card => {
+                    card.classList.toggle('active-ring', card.getAttribute('data-kpi-filter') === statusFilter.value);
+                });
+            }
+
+            function getFilteredApplicants() {
+                const query = searchInput.value.trim().toLowerCase();
+                const statusVal = statusFilter.value;
+                const expVal = expFilter.value;
+                return applicants.filter(a => {
+                    const matchesSearch = !query ||
+                        a.name.toLowerCase().includes(query) ||
+                        a.company.toLowerCase().includes(query) ||
+                        a.designation.toLowerCase().includes(query) ||
+                        a.location.toLowerCase().includes(query);
+                    const matchesStatus = statusVal === 'All' || a.status === statusVal;
+                    const expNum = parseFloat(a.exp) || 0;
+                    let matchesExp = true;
+                    if (expVal === '0-3') matchesExp = expNum < 3;
+                    else if (expVal === '3-6') matchesExp = expNum >= 3 && expNum <= 6;
+                    else if (expVal === '6+') matchesExp = expNum > 6;
+                    return matchesSearch && matchesStatus && matchesExp;
+                });
+            }
+
+            function updateCandidateStatus(id, newStatus) {
+                const candidate = applicants.find(a => a.id === id);
+                if (!candidate || candidate.status === newStatus) return;
+                candidate.status = newStatus;
+                saveApplicants();
+                renderTable();
+                updateKPIs();
+                if (activeApplicantId === id) populateDrawer(candidate);
+                showToast(`${candidate.name} → ${STATUS_CONFIG[newStatus]?.label || newStatus}`, newStatus);
+            }
+
+            function deleteCandidate(id) {
+                const candidate = applicants.find(a => a.id === id);
+                if (!candidate) return;
+                if (!confirm(`Delete ${candidate.name} from the list?`)) return;
+                applicants = applicants.filter(a => a.id !== id);
+                saveApplicants();
+                if (activeApplicantId === id) closeDrawer();
+                renderTable();
+                updateKPIs();
+                showToast(`Deleted ${candidate.name}`, 'Reject');
+            }
+
+            function renderTable() {
+                const filtered = getFilteredApplicants();
+                resultCount.textContent = `Showing ${filtered.length} of ${applicants.length}`;
+
+                if (filtered.length === 0) {
+                    tableBody.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                tableBody.innerHTML = filtered.map(a => {
+                    const cfg = STATUS_CONFIG[a.status] || STATUS_CONFIG.New;
+                    return `
+                        <tr data-row-id="${escapeHtml(a.id)}" class="group hover:bg-amber-50/50 transition-colors cursor-pointer">
+                            <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                                ${escapeHtml(a.name)}
+                            </td>
+                            <td class="py-3.5 px-3 text-slate-700 whitespace-nowrap">${escapeHtml(a.company)}</td>
+                            <td class="py-3.5 px-3 text-slate-700">${escapeHtml(a.designation)}</td>
+                            <td class="py-3.5 px-3 text-slate-700 whitespace-nowrap">${escapeHtml(a.location)}</td>
+                            <td class="py-3.5 px-3 text-slate-800 font-medium whitespace-nowrap">${escapeHtml(a.exp)} yrs</td>
+                            <td class="py-3.5 px-3 whitespace-nowrap" data-no-row-click="true">
+                                <select data-action="status-select" data-id="${escapeHtml(a.id)}"
+                                    style="background-color:${cfg.selectBg}; color:${cfg.selectText};"
+                                    class="text-xs font-semibold rounded-full px-3 py-1 border border-black/10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400/40">
+                                    <option value="New" ${a.status === 'New' ? 'selected' : ''}>New</option>
+                                    <option value="Shortlist" ${a.status === 'Shortlist' ? 'selected' : ''}>Shortlisted</option>
+                                    <option value="Interview" ${a.status === 'Interview' ? 'selected' : ''}>Interview</option>
+                                    <option value="Offered" ${a.status === 'Offered' ? 'selected' : ''}>Offered</option>
+                                    <option value="Reject" ${a.status === 'Reject' ? 'selected' : ''}>Rejected</option>
+                                </select>
+                            </td>
+                            <td class="py-3.5 px-3 text-slate-600 whitespace-nowrap text-xs sm:text-sm">${escapeHtml(a.applied || '—')}</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap" data-no-row-click="true">
+                                <div class="inline-flex items-center gap-2">
+                                    <button type="button" data-action="edit" data-id="${escapeHtml(a.id)}" title="Edit ${escapeHtml(a.name)}" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                    </button>
+                                    <button type="button" data-action="delete" data-id="${escapeHtml(a.id)}" title="Delete ${escapeHtml(a.name)}" class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-all">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            function populateDrawer(candidate) {
+                const avatar = document.getElementById('drawerAvatar');
+                avatar.className = `w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-sm ${getAvatarColor(candidate.name)}`;
+                avatar.textContent = getInitials(candidate.name);
+                document.getElementById('drawerName').textContent = candidate.name;
+                document.getElementById('drawerDesignation').textContent = `${candidate.designation} @ ${candidate.company}`;
+                document.getElementById('drawerStatusBadge').innerHTML = renderStatusBadge(candidate.status);
+                document.getElementById('drawerEmail').textContent = candidate.email || 'Not provided';
+                document.getElementById('drawerPhone').textContent = candidate.phone || 'Not provided';
+                document.getElementById('drawerExp').textContent = `${candidate.exp} yrs`;
+                document.getElementById('drawerCtc').textContent = candidate.ctc || '—';
+                document.getElementById('drawerApplied').textContent = candidate.applied || '—';
+                document.getElementById('drawerLocation').textContent = candidate.location;
+                document.getElementById('drawerCompany').textContent = `${candidate.company}${candidate.tenure ? ` · ${candidate.tenure} yrs tenure` : ''}`;
+                document.getElementById('drawerReason').textContent = candidate.reason || 'Not specified.';
+                drawerNotes.value = candidate.notes || '';
+
+                const actions = [
+                    { key: 'Shortlist', label: 'Shortlist', active: 'bg-kpi-shortlist text-slate-900 border-emerald-500', idle: 'hover:bg-emerald-50' },
+                    { key: 'Interview', label: 'Interview', active: 'bg-kpi-interview text-slate-900 border-indigo-500', idle: 'hover:bg-indigo-50' },
+                    { key: 'Offered',   label: 'Offered',   active: 'bg-kpi-offered text-slate-900 border-amber-500',   idle: 'hover:bg-amber-50' },
+                    { key: 'Reject',    label: 'Reject',    active: 'bg-kpi-rejected text-slate-900 border-rose-500',   idle: 'hover:bg-rose-50' }
+                ];
+                document.getElementById('drawerActionButtons').innerHTML = actions.map(act => `
+                    <button type="button" data-drawer-status="${act.key}"
+                        class="py-2 px-2 text-xs font-bold rounded-lg border transition-all ${
+                            candidate.status === act.key ? act.active : `bg-white border-slate-200 text-slate-700 ${act.idle}`
+                        }">${act.label}</button>
+                `).join('');
+            }
+
+            function openDrawer(id) {
+                const candidate = applicants.find(a => a.id === id);
+                if (!candidate) return;
+                activeApplicantId = id;
+                populateDrawer(candidate);
+                drawerBackdrop.classList.remove('hidden');
+                detailDrawer.classList.remove('hidden');
+                detailDrawer.classList.add('drawer-enter');
+                requestAnimationFrame(() => {
+                    detailDrawer.classList.remove('drawer-enter');
+                    detailDrawer.classList.add('drawer-enter-active');
+                });
+            }
+
+            function closeDrawer() {
+                activeApplicantId = null;
+                detailDrawer.classList.remove('drawer-enter-active');
+                detailDrawer.classList.add('hidden');
+                drawerBackdrop.classList.add('hidden');
+            }
+
+            function openAddModal() {
+                editingApplicantId = null;
+                addApplicantForm.reset();
+                modalTitle.textContent = 'Add New Applicant';
+                modalSubmitBtn.textContent = 'Add to Pipeline';
+                addModalBackdrop.classList.remove('hidden');
+            }
+
+            function openEditModal(id) {
+                const candidate = applicants.find(a => a.id === id);
+                if (!candidate) return;
+                editingApplicantId = id;
+                addApplicantForm.name.value = candidate.name;
+                addApplicantForm.email.value = candidate.email === 'not-provided@example.com' ? '' : candidate.email;
+                addApplicantForm.phone.value = candidate.phone === '—' ? '' : candidate.phone;
+                addApplicantForm.company.value = candidate.company;
+                addApplicantForm.designation.value = candidate.designation;
+                addApplicantForm.exp.value = candidate.exp;
+                addApplicantForm.location.value = candidate.location;
+                addApplicantForm.ctc.value = candidate.ctc || '';
+                addApplicantForm.tenure.value = candidate.tenure || '';
+                addApplicantForm.reason.value = candidate.reason || '';
+                modalTitle.textContent = 'Edit Applicant';
+                modalSubmitBtn.textContent = 'Save Changes';
+                addModalBackdrop.classList.remove('hidden');
+            }
+
+            function closeAddModal() {
+                editingApplicantId = null;
+                addModalBackdrop.classList.add('hidden');
+            }
+
+            // Event Listeners
+            searchInput.addEventListener('input', renderTable);
+            statusFilter.addEventListener('change', () => { updateKPIs(); renderTable(); });
+            expFilter.addEventListener('change', renderTable);
+            clearFiltersBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                statusFilter.value = 'All';
+                expFilter.value = 'All';
+                updateKPIs();
+                renderTable();
+            });
+            document.querySelectorAll('.kpi-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    statusFilter.value = card.getAttribute('data-kpi-filter');
+                    updateKPIs();
+                    renderTable();
+                });
+            });
+
+            tableBody.addEventListener('change', (e) => {
+                const select = e.target.closest('select[data-action="status-select"]');
+                if (select) {
+                    updateCandidateStatus(select.dataset.id, select.value);
+                }
+            });
+
+            tableBody.addEventListener('click', (e) => {
+                const editBtn = e.target.closest('button[data-action="edit"]');
+                if (editBtn) { e.stopPropagation(); openEditModal(editBtn.dataset.id); return; }
+                const deleteBtn = e.target.closest('button[data-action="delete"]');
+                if (deleteBtn) { e.stopPropagation(); deleteCandidate(deleteBtn.dataset.id); return; }
+                if (e.target.closest('[data-no-row-click="true"]')) return;
+                const row = e.target.closest('tr[data-row-id]');
+                if (row) openDrawer(row.dataset.rowId);
+            });
+
+            closeDrawerBtn.addEventListener('click', closeDrawer);
+            drawerBackdrop.addEventListener('click', closeDrawer);
+            drawerDeleteBtn.addEventListener('click', () => { if (activeApplicantId) deleteCandidate(activeApplicantId); });
+            document.getElementById('drawerActionButtons').addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-drawer-status]');
+                if (btn && activeApplicantId) updateCandidateStatus(activeApplicantId, btn.dataset.drawerStatus);
+            });
+
+            saveNoteBtn.addEventListener('click', () => {
+                if (!activeApplicantId) return;
+                const candidate = applicants.find(a => a.id === activeApplicantId);
+                if (!candidate) return;
+                candidate.notes = drawerNotes.value.trim();
+                saveApplicants();
+                noteSavedIndicator.classList.remove('opacity-0');
+                setTimeout(() => noteSavedIndicator.classList.add('opacity-0'), 1800);
+                showToast('Recruiter note saved', 'info');
+            });
+
+            openAddModalBtn.addEventListener('click', openAddModal);
+            closeAddModalBtn.addEventListener('click', closeAddModal);
+            cancelAddModalBtn.addEventListener('click', closeAddModal);
+            addModalBackdrop.addEventListener('click', (e) => { if (e.target === addModalBackdrop) closeAddModal(); });
+
+            addApplicantForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const fd = new FormData(addApplicantForm);
+                const payload = {
+                    name: fd.get('name').trim(),
+                    email: (fd.get('email') || '').trim() || 'not-provided@example.com',
+                    phone: (fd.get('phone') || '').trim() || '—',
+                    company: fd.get('company').trim(),
+                    designation: fd.get('designation').trim(),
+                    exp: parseFloat(fd.get('exp')) || 0,
+                    location: fd.get('location').trim(),
+                    ctc: (fd.get('ctc') || '').trim() || '—',
+                    tenure: parseFloat(fd.get('tenure')) || 0,
+                    reason: (fd.get('reason') || '').trim()
+                };
+
+                if (editingApplicantId) {
+                    const idx = applicants.findIndex(a => a.id === editingApplicantId);
+                    if (idx !== -1) {
+                        applicants[idx] = { ...applicants[idx], ...payload };
+                        if (activeApplicantId === editingApplicantId) populateDrawer(applicants[idx]);
+                        showToast(`Updated ${payload.name}`, 'info');
+                    }
+                } else {
+                    applicants.unshift({
+                        id: 'app-' + Date.now(),
+                        ...payload,
+                        status: 'New',
+                        applied: formatToday(),
+                        notes: ''
+                    });
+                    showToast(`Added ${payload.name} to pipeline`, 'info');
+                }
+
+                saveApplicants();
+                renderTable();
+                updateKPIs();
+                closeAddModal();
+            });
+
+            clearAllBtn.addEventListener('click', () => {
+                if (applicants.length === 0) return;
+                if (!confirm('Remove ALL candidates from the list?')) return;
+                applicants = [];
+                saveApplicants();
+                closeDrawer();
+                renderTable();
+                updateKPIs();
+                showToast('All candidates removed', 'Reject');
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { closeDrawer(); closeAddModal(); }
+                if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+                    e.preventDefault();
+                    searchInput.focus();
+                }
+            });
+
+            updateKPIs();
+            renderTable();
+        })();
+    </script>
+</body>
+</html>
